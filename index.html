@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Allison y Juliette: Snake</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background-color: #222;
+            touch-action: none; /* Bloquea zoom y scroll */
+            user-select: none;
+        }
+
+        /* Lienzo del juego */
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background: #333;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        /* --- UI / PANTALLAS --- */
+        .ui-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            text-align: center;
+            z-index: 20;
+            transition: opacity 0.5s;
+        }
+
+        .hidden { display: none !important; opacity: 0; pointer-events: none; }
+
+        /* INTRO */
+        #introScreen { background: #fff; z-index: 100; opacity: 1; }
+        #introLogo {
+            width: 150px;
+            height: 150px;
+            object-fit: contain;
+            animation: bounceIn 1.5s infinite alternate;
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.9); }
+            100% { transform: scale(1.1); }
+        }
+
+        /* TARJETAS */
+        .card {
+            background: white;
+            color: #333;
+            padding: 25px;
+            border-radius: 25px;
+            width: 85%;
+            max-width: 380px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            animation: popIn 0.4s ease-out;
+            position: relative;
+        }
+
+        h1 { font-size: 2rem; margin: 0 0 10px 0; color: #333; }
+        p { font-size: 1.1rem; color: #666; margin-bottom: 20px; }
+
+        .btn {
+            background: #FF9800;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.3rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 600;
+            box-shadow: 0 5px 0 #E65100;
+            margin: 8px;
+            min-width: 120px;
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #E65100; }
+        .btn-green { background: #4CAF50; box-shadow: 0 5px 0 #2E7D32; }
+        .btn-red { background: #F44336; box-shadow: 0 5px 0 #C62828; }
+        .btn-blue { background: #2196F3; box-shadow: 0 5px 0 #1565C0; }
+
+        /* HUD SUPERIOR */
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .hud-text {
+            background: rgba(255,255,255,0.9);
+            padding: 8px 15px;
+            border-radius: 15px;
+            color: #444;
+            font-weight: bold;
+            font-size: 1.2rem;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        #pauseBtn {
+            pointer-events: auto;
+            background: white;
+            border: none;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 0 #ccc;
+            cursor: pointer;
+        }
+        #pauseBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #ccc; }
+
+        /* VERSÍCULO ABAJO */
+        #verse-container {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+            z-index: 5;
+        }
+        #verse-display {
+            font-size: 1.8rem;
+            color: white;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(0,0,0,0.3);
+            padding: 5px 20px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        .verse-complete { font-style: italic; font-size: 1.3rem; color: #555; margin: 15px 0; }
+        .ref { display: block; margin-top: 10px; font-weight: bold; color: #333; }
+
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    </style>
+</head>
+<body>
+
+    <!-- PANTALLA CARGA / INTRO -->
+    <div id="introScreen" class="ui-screen">
+        <!-- URL DEL LOGO AQUÍ -->
+        <img id="introLogo" src="https://cdn-icons-png.flaticon.com/512/3069/3069172.png" alt="Logo">
+        <h2 style="color:#444; margin-top:20px;">Cargando...</h2>
+    </div>
+
+    <!-- PANTALLA INICIO -->
+    <div id="startScreen" class="ui-screen hidden">
+        <div class="card" style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);">
+            <h1>Allison y Juliette</h1>
+            <p>Guía a la culebrita para comer las letras y formar el versículo.</p>
+            <p style="font-size: 0.9rem; color:#888;">👆 Desliza el dedo o usa las flechas ⌨️</p>
+            <button class="btn btn-blue" onclick="startGame()">▶ Jugar</button>
+        </div>
+    </div>
+
+    <!-- PANTALLA PAUSA -->
+    <div id="pauseMenu" class="ui-screen hidden">
+        <div class="card">
+            <h1>Pausa</h1>
+            <button class="btn btn-green" onclick="togglePause()">Continuar</button>
+            <button class="btn" onclick="restartLevel()">Reiniciar</button>
+            <button class="btn btn-red" onclick="goToHome()">🏠 Inicio</button>
+        </div>
+    </div>
+
+    <!-- PANTALLA GAME OVER -->
+    <div id="gameOverScreen" class="ui-screen hidden">
+        <div class="card">
+            <h1 style="color: #F44336;">¡Ay! Chocaste</h1>
+            <p>Ten cuidado con las paredes y con tu propia cola.</p>
+            <button class="btn" onclick="restartLevel()">Reintentar</button>
+            <button class="btn btn-red" onclick="goToHome()">🏠 Salir</button>
+        </div>
+    </div>
+
+    <!-- PANTALLA NIVEL COMPLETADO -->
+    <div id="levelCompleteScreen" class="ui-screen hidden">
+        <div class="card">
+            <span style="color:#888; letter-spacing:2px; font-size:0.9rem;">¡MUY BIEN!</span>
+            <h1 style="color: #4CAF50;">¡Versículo Listo!</h1>
+            <p class="verse-complete" id="finalVerseText">...</p>
+            <button class="btn btn-green" onclick="nextLevel()">Siguiente Nivel ➡</button>
+        </div>
+    </div>
+
+    <!-- HUD JUEGO -->
+    <div id="hud" class="hidden">
+        <div class="hud-text">Nivel <span id="levelDisplay">1</span></div>
+        <button id="pauseBtn" onclick="togglePause()">⏸️</button>
+    </div>
+
+    <!-- VISUALIZADOR VERSÍCULO -->
+    <div id="verse-container" class="hidden">
+        <div id="verse-display">_ _ _ _ _</div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        // --- CONFIGURACIÓN ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Niveles (Snake Style)
+        const levels = [
+            {
+                colorBg: '#C8E6C9', // Verde claro fondo
+                colorSnake: '#4CAF50', // Verde serpiente
+                verse: "DIOS ES AMOR", reference: "1 Juan 4:8",
+                speed: 150 // Milisegundos entre movimientos (Mayor es más lento)
+            },
+            {
+                colorBg: '#FFE0B2', // Naranja claro
+                colorSnake: '#FF9800', // Naranja serpiente
+                verse: "YO SOY LA LUZ", reference: "Juan 8:12",
+                speed: 130
+            },
+            {
+                colorBg: '#F8BBD0', // Rosa claro
+                colorSnake: '#E91E63', // Rosa serpiente
+                verse: "CRISTO VIVE", reference: "Romanos 6:9",
+                speed: 110
+            }
+        ];
+
+        let currentLevelIndex = 0;
+        let gameRunning = false;
+        let isPaused = false;
+        let gameInterval;
+        
+        // Variables de Juego
+        let gridSize = 25; // Tamaño de cada cuadro
+        let tileCountX = 20;
+        let tileCountY = 20;
+        
+        let snake = [];
+        let velocity = { x: 0, y: 0 };
+        let food = { x: 10, y: 10, char: '' };
+        
+        let targetText = "";
+        let collectedText = "";
+        
+        // --- INICIO / CARGA ---
+        window.onload = function() {
+            resizeCanvas();
+            setTimeout(() => {
+                const intro = document.getElementById('introScreen');
+                intro.style.opacity = '0';
+                setTimeout(() => {
+                    intro.classList.add('hidden');
+                    document.getElementById('startScreen').classList.remove('hidden');
+                }, 500);
+            }, 2500);
+        };
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function resizeCanvas() {
+            // Ajustamos el canvas para que llene la pantalla pero mantenga la cuadrícula
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            // Calculamos cuántas celdas caben
+            tileCountX = Math.floor(canvas.width / gridSize);
+            tileCountY = Math.floor(canvas.height / gridSize);
+        }
+
+        // --- CONTROL DEL JUEGO ---
+
+        function startGame() {
+            hideAllScreens();
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('verse-container').classList.remove('hidden');
+            
+            resetLevelVariables();
+            gameRunning = true;
+            isPaused = false;
+            
+            const level = levels[currentLevelIndex % levels.length];
+            document.getElementById('levelDisplay').innerText = (currentLevelIndex + 1);
+            
+            // Iniciar bucle de juego
+            if(gameInterval) clearInterval(gameInterval);
+            gameInterval = setInterval(gameLoop, level.speed);
+        }
+
+        function resetLevelVariables() {
+            const level = levels[currentLevelIndex % levels.length];
+            targetText = level.verse;
+            collectedText = "";
+            
+            // Posición inicial centro
+            let startX = Math.floor(tileCountX / 2);
+            let startY = Math.floor(tileCountY / 2);
+            
+            snake = [
+                { x: startX, y: startY },
+                { x: startX - 1, y: startY },
+                { x: startX - 2, y: startY }
+            ];
+            
+            velocity = { x: 1, y: 0 }; // Empezar moviéndose a la derecha
+            
+            spawnFood();
+            updateVerseDisplay();
+        }
+
+        function spawnFood() {
+            // Encontrar la siguiente letra que no sea un espacio
+            let nextCharIndex = collectedText.length;
+            
+            // Si el siguiente caracter es espacio, lo saltamos automáticamente
+            while(nextCharIndex < targetText.length && targetText[nextCharIndex] === ' ') {
+                collectedText += " ";
+                nextCharIndex++;
+            }
+            
+            if (collectedText.length >= targetText.length) {
+                levelComplete();
+                return;
+            }
+
+            food.char = targetText[collectedText.length];
+            
+            // Posición aleatoria segura (no sobre la serpiente)
+            let validPosition = false;
+            while(!validPosition) {
+                food.x = Math.floor(Math.random() * (tileCountX - 2)) + 1;
+                food.y = Math.floor(Math.random() * (tileCountY - 2)) + 1;
+                
+                validPosition = true;
+                for(let part of snake) {
+                    if(part.x === food.x && part.y === food.y) {
+                        validPosition = false;
+                        break;
+                    }
+                }
+            }
+            updateVerseDisplay();
+        }
+
+        function updateVerseDisplay() {
+            let display = "";
+            for(let i=0; i<targetText.length; i++) {
+                if(i < collectedText.length) {
+                    display += targetText[i] + " ";
+                } else {
+                    display += (targetText[i] === ' ') ? "  " : "_ ";
+                }
+            }
+            document.getElementById('verse-display').innerText = display;
+        }
+
+        function gameLoop() {
+            if (!gameRunning || isPaused) return;
+
+            // Mover cabeza
+            let head = { x: snake[0].x + velocity.x, y: snake[0].y + velocity.y };
+
+            // 1. Colisión Paredes
+            if (head.x < 0 || head.x >= tileCountX || head.y < 0 || head.y >= tileCountY) {
+                gameOver();
+                return;
+            }
+
+            // 2. Colisión consigo misma
+            for (let i = 0; i < snake.length; i++) {
+                if (head.x === snake[i].x && head.y === snake[i].y) {
+                    gameOver();
+                    return;
+                }
+            }
+
+            snake.unshift(head); // Añadir nueva cabeza
+
+            // 3. Comer Letra
+            if (head.x === food.x && head.y === food.y) {
+                collectedText += food.char;
+                spawnFood(); 
+                // No hacemos pop(), así crece
+            } else {
+                snake.pop(); // Eliminar cola (movimiento normal)
+            }
+
+            draw();
+        }
+
+        function draw() {
+            const level = levels[currentLevelIndex % levels.length];
+            
+            // Fondo
+            ctx.fillStyle = level.colorBg;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Dibujar Comida (Letra)
+            if (collectedText.length < targetText.length) {
+                ctx.fillStyle = "#FFF";
+                ctx.shadowColor = "rgba(0,0,0,0.2)";
+                ctx.shadowBlur = 10;
+                
+                // Círculo dorado
+                ctx.beginPath();
+                ctx.arc((food.x * gridSize) + gridSize/2, (food.y * gridSize) + gridSize/2, gridSize/2 - 2, 0, Math.PI*2);
+                ctx.fillStyle = "#FFC107";
+                ctx.fill();
+
+                // Letra
+                ctx.fillStyle = "#333";
+                ctx.font = "bold " + (gridSize * 0.7) + "px Fredoka";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(food.char, (food.x * gridSize) + gridSize/2, (food.y * gridSize) + gridSize/2 + 2);
+            }
+
+            // Dibujar Serpiente
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = level.colorSnake;
+            
+            snake.forEach((part, index) => {
+                let px = part.x * gridSize;
+                let py = part.y * gridSize;
+
+                // Estilo "Squishy": Círculos superpuestos o rectángulos redondeados
+                ctx.beginPath();
+                if (index === 0) {
+                    // Cabeza (Más grande y con ojos)
+                    ctx.arc(px + gridSize/2, py + gridSize/2, gridSize/2, 0, Math.PI*2);
+                    ctx.fill();
+                    
+                    // Ojos
+                    ctx.fillStyle = "white";
+                    let eyeOffsetX = velocity.y !== 0 ? 5 : 0;
+                    let eyeOffsetY = velocity.x !== 0 ? 5 : 0;
+                    
+                    // Ojo 1
+                    ctx.beginPath(); ctx.arc(px + gridSize/2 - 5 + eyeOffsetX, py + gridSize/2 - 5 + eyeOffsetY, 4, 0, Math.PI*2); ctx.fill();
+                    // Ojo 2
+                    ctx.beginPath(); ctx.arc(px + gridSize/2 + 5 + eyeOffsetX, py + gridSize/2 - 5 + eyeOffsetY, 4, 0, Math.PI*2); ctx.fill();
+                    
+                    // Pupilas
+                    ctx.fillStyle = "black";
+                    ctx.beginPath(); ctx.arc(px + gridSize/2 - 5 + eyeOffsetX, py + gridSize/2 - 5 + eyeOffsetY, 2, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(px + gridSize/2 + 5 + eyeOffsetX, py + gridSize/2 - 5 + eyeOffsetY, 2, 0, Math.PI*2); ctx.fill();
+                    
+                    ctx.fillStyle = level.colorSnake; // Restaurar color para el cuerpo
+
+                } else {
+                    // Cuerpo
+                    ctx.beginPath();
+                    ctx.arc(px + gridSize/2, py + gridSize/2, gridSize/2 - 1, 0, Math.PI*2);
+                    ctx.fill();
+                }
+            });
+        }
+
+        // --- LOGICA DE ESTADO ---
+        
+        function togglePause() {
+            if(!gameRunning) return;
+            isPaused = !isPaused;
+            if(isPaused) {
+                document.getElementById('pauseMenu').classList.remove('hidden');
+            } else {
+                document.getElementById('pauseMenu').classList.add('hidden');
+            }
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            clearInterval(gameInterval);
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+        }
+
+        function levelComplete() {
+            gameRunning = false;
+            clearInterval(gameInterval);
+            const level = levels[currentLevelIndex % levels.length];
+            document.getElementById('finalVerseText').innerHTML = `"${level.verse}"<br><span class="ref">${level.reference}</span>`;
+            document.getElementById('levelCompleteScreen').classList.remove('hidden');
+        }
+
+        function nextLevel() {
+            currentLevelIndex++;
+            startGame();
+        }
+
+        function restartLevel() {
+            startGame();
+        }
+
+        function goToHome() {
+            gameRunning = false;
+            isPaused = false;
+            clearInterval(gameInterval);
+            hideAllScreens();
+            document.getElementById('startScreen').classList.remove('hidden');
+        }
+
+        function hideAllScreens() {
+            document.querySelectorAll('.ui-screen').forEach(s => {
+                if(s.id !== 'introScreen') s.classList.add('hidden');
+            });
+        }
+
+        // --- CONTROLES (Teclado + Táctil Swipe) ---
+
+        // Teclado
+        window.addEventListener('keydown', e => {
+            switch(e.key) {
+                case 'ArrowUp': if(velocity.y !== 1) velocity = {x: 0, y: -1}; break;
+                case 'ArrowDown': if(velocity.y !== -1) velocity = {x: 0, y: 1}; break;
+                case 'ArrowLeft': if(velocity.x !== 1) velocity = {x: -1, y: 0}; break;
+                case 'ArrowRight': if(velocity.x !== -1) velocity = {x: 1, y: 0}; break;
+            }
+        });
+
+        // Táctil (Swipe detection)
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        window.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        }, {passive: false});
+
+        window.addEventListener('touchend', e => {
+            let touchEndX = e.changedTouches[0].screenX;
+            let touchEndY = e.changedTouches[0].screenY;
+            handleSwipe(touchStartX, touchStartY, touchEndX, touchEndY);
+        }, {passive: false});
+
+        function handleSwipe(sx, sy, ex, ey) {
+            let dx = ex - sx;
+            let dy = ey - sy;
+            
+            if (Math.abs(dx) > Math.abs(dy)) {
+                // Movimiento Horizontal
+                if (Math.abs(dx) > 30) { // Umbral mínimo
+                    if (dx > 0 && velocity.x !== -1) velocity = {x: 1, y: 0}; // Derecha
+                    if (dx < 0 && velocity.x !== 1) velocity = {x: -1, y: 0}; // Izquierda
+                }
+            } else {
+                // Movimiento Vertical
+                if (Math.abs(dy) > 30) {
+                    if (dy > 0 && velocity.y !== -1) velocity = {x: 0, y: 1}; // Abajo
+                    if (dy < 0 && velocity.y !== 1) velocity = {x: 0, y: -1}; // Arriba
+                }
+            }
+        }
+
+    </script>
+</body>
+</html>
